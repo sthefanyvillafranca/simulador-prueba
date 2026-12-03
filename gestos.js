@@ -12,23 +12,43 @@
     PUNTERO: 1,
     APERTURA_CERRADA: 0.25,
     APERTURA_ABIERTA: 0.8,
-    HOMBRO: [0.86, 40],
-    MUNECA: [14, 46],
+    GARRA: 46,
+    DESVIO: 14,
     DEDO: 24,
+    CAMBIO_DE_LADO: [0.45, 0.55],
+    ESQUINA: [0.03, 0.04],
+    ANTEBRAZO: [0.45, 60, 210],
+    IMAGEN: 4 / 3,
   };
 
   const MUNECA = 0, PULGAR = 4, INDICE = 8, NUDILLO_MEDIO = 9;
 
   const est = { activa:false, lienzo:null, marca:null, video:null, flujo:null, detector:null,
-                x:0, y:0, abre:1, vista:false, pellizca:false, vistaEn:0, cuadro:0, tiempoVideo:-1 };
+                x:0, y:0, abre:1, vista:false, pellizca:false, vistaEn:0, cuadro:0, tiempoVideo:-1,
+                lado:1, hacia:[0, -1] };
 
   function distancia(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
-  function leerMano(puntos) {
-    const pulgar = puntos[PULGAR], indice = puntos[INDICE];
-    const tamano = Math.max(distancia(puntos[MUNECA], puntos[NUDILLO_MEDIO]), 1e-4);
+  function leerMano(puntos, formaDeLaImagen) {
+    const pulgar = puntos[PULGAR], indice = puntos[INDICE], muneca = puntos[MUNECA], nudillo = puntos[NUDILLO_MEDIO];
+    const tamano = Math.max(distancia(muneca, nudillo), 1e-4);
+    const dx = -(nudillo.x - muneca.x) * formaDeLaImagen, dy = nudillo.y - muneca.y, largo = Math.hypot(dx, dy);
     return { nx:1 - (pulgar.x + indice.x) / 2,
              ny:(pulgar.y + indice.y) / 2,
-             apertura:distancia(pulgar, indice) / tamano };
+             apertura:distancia(pulgar, indice) / tamano,
+             hacia:largo > 1e-4 ? [dx / largo, dy / largo] : [0, -1] };
+  }
+  function formaDeLaImagen() { const v = est.video; return v && v.videoWidth ? v.videoWidth / v.videoHeight : AJUSTES.IMAGEN; }
+
+  function elegirLado(ladoDeAntes, parteDelAncho, primeraVez) {
+    if (primeraVez) return parteDelAncho < 0.5 ? 0 : 1;
+    if (parteDelAncho < AJUSTES.CAMBIO_DE_LADO[0]) return 0;
+    if (parteDelAncho > AJUSTES.CAMBIO_DE_LADO[1]) return 1;
+    return ladoDeAntes;
+  }
+
+  function girarHacia(desde, hasta, cuanto) {
+    const x = desde[0] + (hasta[0] - desde[0]) * cuanto, y = desde[1] + (hasta[1] - desde[1]) * cuanto, largo = Math.hypot(x, y);
+    return largo > 1e-3 ? [x / largo, y / largo] : hasta;
   }
   function cuantoAbre(apertura) { return Math.max(0, Math.min(1, (apertura - AJUSTES.APERTURA_CERRADA) / (AJUSTES.APERTURA_ABIERTA - AJUSTES.APERTURA_CERRADA))); }
   function aPantalla(n, largo) { const m = AJUSTES.MARGEN; return Math.max(0, Math.min(1, (n - m) / (1 - 2 * m))) * largo; }
@@ -47,9 +67,11 @@
   function procesar(puntos, ya = performance.now()) {
     if (!est.activa) return;
     if (!puntos) { perderMano(ya); return; }
-    const mano = leerMano(puntos), k = est.vista ? AJUSTES.SUAVIZADO : 1;
+    const mano = leerMano(puntos, formaDeLaImagen()), k = est.vista ? AJUSTES.SUAVIZADO : 1;
     est.x += (aPantalla(mano.nx, window.innerWidth) - est.x) * k;
     est.y += (aPantalla(mano.ny, window.innerHeight) - est.y) * k;
+    est.hacia = girarHacia(est.hacia, mano.hacia, k);
+    if (!est.pellizca) est.lado = elegirLado(est.lado, est.x / window.innerWidth, !est.vista);
     est.abre += (cuantoAbre(mano.apertura) - est.abre) * AJUSTES.SUAVIZADO;
     est.vista = true; est.vistaEn = ya;
     emitir('pointermove');
@@ -74,20 +96,29 @@
   }
   function articulacion(k, x, y, r, color) { k.beginPath(); k.arc(x, y, r, 0, 7); k.fillStyle = '#16252b'; k.fill(); k.beginPath(); k.arc(x, y, r * 0.6, 0, 7); k.fillStyle = color; k.fill(); }
 
+  function salidaDelBrazo(ancho, alto) {
+    if (typeof salidaDelBrazoVivo === 'function') return salidaDelBrazoVivo(est.lado);
+    return [est.lado ? ancho * (1 + AJUSTES.ESQUINA[0]) : -ancho * AJUSTES.ESQUINA[0], alto * (1 + AJUSTES.ESQUINA[1])];
+  }
+
   function pintarMarca() {
     const lienzo = est.marca; if (!lienzo) return;
     const ancho = window.innerWidth, alto = window.innerHeight, escala = Math.min(2, window.devicePixelRatio || 1);
     if (lienzo.width !== Math.round(ancho * escala) || lienzo.height !== Math.round(alto * escala)) { lienzo.width = Math.round(ancho * escala); lienzo.height = Math.round(alto * escala); }
     const k = lienzo.getContext('2d'); k.setTransform(escala, 0, 0, escala, 0, 0); k.clearRect(0, 0, ancho, alto);
     if (!est.vista) return;
-    const color = colorDelBrazo(), hombro = [ancho * AJUSTES.HOMBRO[0], alto + AJUSTES.HOMBRO[1]], muneca = [est.x + AJUSTES.MUNECA[0], est.y + AJUSTES.MUNECA[1]];
-    const dx = muneca[0] - hombro[0], dy = muneca[1] - hombro[1], largo = Math.hypot(dx, dy) || 1, doblez = 50 + largo * 0.14;
-    const codo = [(hombro[0] + muneca[0]) / 2 - dy / largo * doblez, (hombro[1] + muneca[1]) / 2 + dx / largo * doblez];
-    tramoDeMetal(k, [hombro, codo, muneca], 13, color);
+    const color = colorDelBrazo(), u = est.hacia, v = [-u[1], u[0]];
+
+    const en = (adelante, deLado) => [est.x + u[0] * adelante + v[0] * deLado, est.y + u[1] * adelante + v[1] * deLado];
+    const desvio = est.lado ? AJUSTES.DESVIO : -AJUSTES.DESVIO, muneca = en(-AJUSTES.GARRA, desvio), salida = salidaDelBrazo(ancho, alto);
+    const [parte, minimo, maximo] = AJUSTES.ANTEBRAZO, antebrazo = Math.max(minimo, Math.min(maximo, Math.hypot(muneca[0] - salida[0], muneca[1] - salida[1]) * parte));
+    const codo = [muneca[0] - u[0] * antebrazo, muneca[1] - u[1] * antebrazo];
+    tramoDeMetal(k, [salida, codo, muneca], 13, color);
     articulacion(k, codo[0], codo[1], 11, color);
     for (const dedo of [-1, 0, 1]) {
-      const punta = [est.x + dedo * est.abre * AJUSTES.DEDO, est.y - (dedo === 0 ? est.abre * 10 : 0)];
-      const nudillo = [muneca[0] + (punta[0] - muneca[0]) * 0.5 + dedo * 12, muneca[1] + (punta[1] - muneca[1]) * 0.55];
+      const adelante = dedo === 0 ? est.abre * 10 : 0, deLado = dedo * est.abre * AJUSTES.DEDO;
+      const punta = en(adelante, deLado);
+      const nudillo = en(-AJUSTES.GARRA + (adelante + AJUSTES.GARRA) * 0.55, desvio + (deLado - desvio) * 0.5 + dedo * 12);
       tramoDeMetal(k, [muneca, nudillo, punta], 5, color);
     }
     articulacion(k, muneca[0], muneca[1], 9, color);
@@ -135,5 +166,6 @@
     est.flujo = est.video = est.detector = null; est.vista = false; pintarMarca();
   }
 
-  window.Gestos = { encender, apagar, preparar, procesar, activo:() => est.activa };
+  window.Gestos = { encender, apagar, preparar, procesar, activo:() => est.activa,
+                    brazoVivo:() => (est.activa && est.vista ? est.lado : null) };
 })();

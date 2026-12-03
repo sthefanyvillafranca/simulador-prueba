@@ -2638,6 +2638,9 @@ function geoDeSiempre() {
     boton:{ x:W / 2, y:my + s * 3.35, w:s * 3.9, h:s * 0.74 }, hongo:{ x:W * 0.17, y:my + s * 4.5, capY:my + s * 4.5 - s * 1.5 }, bandeja:{ x:W * 0.82, y:my + s * 3.7, paso:s * 1.15 } };
 }
 function brazo(lado) { const m = x => (lado ? 1 - x : x) * W; return { A:[m(-0.03), H * 1.04], B:[m(0.17), H * 0.87], C:[m(0.34), H * 0.76] }; }
+
+function ladoDelBrazoVivo() { return window.Gestos && Gestos.brazoVivo ? Gestos.brazoVivo() : null; }
+function salidaDelBrazoVivo(lado) { const q = brazo(lado); return escena === 'cabina' ? q.C : q.A; }
 function puntoGrasa(g) { const b = brazo(g.brazo); return [b.B[0] + (b.C[0] - b.B[0]) * g.u, b.B[1] + (b.C[1] - b.B[1]) * g.u]; }
 
 function actualizarCabina(dt) {
@@ -2835,6 +2838,7 @@ function dibujarCabina() {
       ovalo(ctx,p[0],p[1],s*.175,s*.175,'#40595a');tornillo(p[0],p[1],s*1.6);
     }
     const dir=lado?-1:1;
+    if (lado === ladoDelBrazoVivo()) continue;
     for(const k of [-1,0,1]){
       const x=q.C[0],y=q.C[1],nudillo=[x+dir*s*(.33-Math.abs(k)*.04),y-s*(.23+k*.16)];
       const punta=[x+dir*s*(.54-Math.abs(k)*.045),y-s*(.24+k*.22)];
