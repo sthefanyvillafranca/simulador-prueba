@@ -4,7 +4,7 @@ Prototipo de un juego que será 3d aun en desarrollo y diseño :)
 > *Web prototype of my Dream Simulator, a game that will be 3D. Still in development and design.*
 
 <p align="center">
-  <img src="docs/captura.jpg" width="100%" alt="Andén de tren de noche con figuras translúcidas, un banco y un panel de control retro con palanca, basurero y botones de lluvia, frío, calor, taller y estabilizar" />
+  <img src="docs/captura.jpg" width="100%" alt="Andén de tren de noche con figuras translúcidas, un banco y un panel de control retro con basurero, tres objetos, palanca y el botón de estabilizar. Arriba, el camino del sueño: estación, almacén y casa" />
 </p>
 
 Versión jugable solo para compartir el prototipo a través de una URL en GitHub Pages.
