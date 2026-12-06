@@ -65,6 +65,13 @@
   @media(max-width:540px){#mandosVista {top:8px;right:8px;}#mandosVista button.ui {padding:3px 8px;}button.ui.abajo{bottom:14px;font-size:20px;}}
   button.ui.abajo.arriba { bottom:auto; top:max(64px, env(safe-area-inset-top,0px) + 64px); }      
   #debajo .fila3 { display:grid; grid-template-columns:1fr 9.5ch 9.5ch; gap:6px; margin:2px 0; } #debajo h2 { margin-top:8px; }
+  
+  #diseno { position:fixed; top:56px; left:50%; transform:translateX(-50%); z-index:5; width:min(370px, calc(100vw - 28px)); max-height:calc(100vh - 90px); overflow-y:auto;
+    background:#101e26f5; color:#e7dfc8; border:1px solid #d5bd85; border-radius:6px; padding:10px 14px 12px; font-size:19px; line-height:1.2; }
+  #diseno h2 { margin:0 0 2px; font-size:22px; font-weight:400; color:#ffd9a0; } #diseno p { margin:0 0 8px; color:#a7b3a8; font-size:17px; }
+  #diseno label { display:block; padding:2px 0; cursor:pointer; } #diseno input { accent-color:#ffb347; margin-right:6px; }
+  #diseno .fila { display:flex; gap:8px; margin-top:10px; }
+  #diseno button { font:inherit; color:#f4e3bf; background:#22343a; border:1px solid #5d7375; border-radius:4px; padding:3px 12px; cursor:pointer; }
   #btnDebajo, #btnGlobo, #btnConsola, #btnMaquina, #debajo { display:none !important; }
 </style>
 </head>
@@ -86,6 +93,30 @@
 
 <script src="consola.js"></script>
 <script>
+
+const INTERRUPTORES = {
+  guia:      [true, ''],
+  pista:     [true, ''],
+  pesos:     [true, ''],
+  historia:  [true, ''],
+  ciudad:    [true, ''],
+  hongo:     [false, ''],
+  energia:   [false, ''],
+  clima:     [false, ''],
+  taller:    [false, ''],
+  telaranas: [false, ''],
+  onirio:    [false, ''],
+  album:     [false, ''],
+  pases:     [false, ''],
+  pintura:   [false, ''],
+  ciclos:    [false, ''],
+  finales:   [false, ''],
+  diseno:    [false, ''],
+};
+const HAY = {};
+function ponerLoMinimo() { for (const nombre in INTERRUPTORES) HAY[nombre] = INTERRUPTORES[nombre][0]; }
+
+ponerLoMinimo();
 
 const OBJ = {
   raton:     { nombre:'ratón',        tags:['animal','pequeno','noche','vida'],                          x:-1.8, z:1.0, alto:0.3, esc:1.5 },
@@ -220,9 +251,10 @@ const MEJORAS = {
   mano:      { coste:4, niveles:1, sitios:1 },
 };
 const mejoras = Object.assign({ energia:0, radiacion:0, mano:0 }, leerGuardado(CLAVES.MEJORAS, {}));
-function tironesDelDeposito() { return ENERGIA.TIRONES_LLENA + mejoras.energia * MEJORAS.energia.tirones; }
-function manchasMaximas() { return RADIACION.MANCHAS_MAXIMAS + mejoras.radiacion * MEJORAS.radiacion.manchas; }
-function sitiosDeLaMano() { return MANO.SITIOS + mejoras.mano * MEJORAS.mano.sitios; }
+function nivelDeMejora(nombre) { return HAY.onirio ? mejoras[nombre] : 0; }
+function tironesDelDeposito() { return ENERGIA.TIRONES_LLENA + nivelDeMejora('energia') * MEJORAS.energia.tirones; }
+function manchasMaximas() { return RADIACION.MANCHAS_MAXIMAS + nivelDeMejora('radiacion') * MEJORAS.radiacion.manchas; }
+function sitiosDeLaMano() { return MANO.SITIOS + nivelDeMejora('mano') * MEJORAS.mano.sitios; }
 function quedaPorMejorar(nombre) { return mejoras[nombre] < MEJORAS[nombre].niveles; }
 function sePuedePagar(nombre) { return quedaPorMejorar(nombre) && onirio.cantidad >= MEJORAS[nombre].coste; }
 function comprarMejora(nombre) {
@@ -312,7 +344,7 @@ function calcularRarezas() {
 }
 calcularRarezas();
 
-function suerteDeRareza(id) { return Object.values(VERDAD).includes(id) ? 1 : RAREZA.SUERTE[rarezaDe[id]]; }
+function suerteDeRareza(id) { return !HAY.album || Object.values(VERDAD).includes(id) ? 1 : RAREZA.SUERTE[rarezaDe[id]]; }
 function esporasQueDa(id) { return RAREZA.ESPORAS[rarezaDe[id]] || 1; }
 
 const ALBUM = {
@@ -329,6 +361,7 @@ function apuntarEnAlbum(id) {
 }
 
 function anunciarObjeto(id) {
+  if (!HAY.album) return;
   const enLaMano = sitiosMano.find(o => o && o.id === id), nuevo = apuntarEnAlbum(id);
   if (enLaMano) enLaMano.nuevo = nuevo;
   if (rarezaDe[id] === 'raro') { pitido('sine', 880, 1760, 0.45, 0.05); pitido('triangle', 1320, 2640, 0.6, 0.03); }
@@ -428,8 +461,8 @@ function dibujarMarcasDeObjeto(o, s) {
   const reaccion = reaccionDe(o.id);
   if (reaccion && reaccion.efecto === 'deshace') { ctx.beginPath(); for (let i = 0; i < 4; i++) { const cae = (ahora * 1.4 + i * 0.27) % 1, x = s.x + (i - 1.5) * s.q * 0.16; ctx.moveTo(x, s.y - s.q * 0.1 + cae * 14); ctx.lineTo(x, s.y - s.q * 0.1 + cae * 14 + 6); } trazo('#9fd8ff', 1.5, 0.8); }
   if (reaccion && reaccion.efecto === 'chispea') { ctx.beginPath(); for (let i = 0; i < 5; i++) { const giro = i * 1.3 + Math.floor(ahora * 12) * 2.1, r = s.q * 0.42; ctx.moveTo(s.x + Math.cos(giro) * r * 0.7, s.y - s.q * 0.4 + Math.sin(giro) * r * 0.7); ctx.lineTo(s.x + Math.cos(giro) * r, s.y - s.q * 0.4 + Math.sin(giro) * r); } trazo('#fff3c4', 1.6, 0.9); }
-  if (o.nuevo) { const x = s.x + s.q * 0.4, y = s.y - s.q * 0.86, r = 6; ctx.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; ctx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } trazo('#ffe9c0', 1.5, 0.9); }
-  if (rarezaDe[o.id] === 'raro') { ctx.beginPath(); ctx.ellipse(s.x, s.y, s.q * 0.56, s.q * 0.16, 0, 0, 7); trazo(RAREZA.TINTA.raro, 2, 0.6 + 0.3 * Math.sin(ahora * 5)); }
+  if (HAY.album && o.nuevo) { const x = s.x + s.q * 0.4, y = s.y - s.q * 0.86, r = 6; ctx.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; ctx.moveTo(x - Math.cos(a) * r, y - Math.sin(a) * r); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } trazo('#ffe9c0', 1.5, 0.9); }
+  if (HAY.album && rarezaDe[o.id] === 'raro') { ctx.beginPath(); ctx.ellipse(s.x, s.y, s.q * 0.56, s.q * 0.16, 0, 0, 7); trazo(RAREZA.TINTA.raro, 2, 0.6 + 0.3 * Math.sin(ahora * 5)); }
 }
 
 const SELLOS = ['seco', 'caliente', 'aGusto'];
@@ -456,6 +489,7 @@ function dibujarLlegada(x0, papel, s) {
   const estrecho = W < s * 13, r = s * 0.2, paso = s * 0.58, derecha = x0 + papel - s * 0.5;
   const xSellos = estrecho ? W / 2 - paso : derecha - paso * 2 - r, ySellos = estrecho ? H * 0.128 : H * 0.095;
   SELLOS.forEach((sello, i) => dibujarSello(sello, xSellos + i * paso, ySellos, r, llegada[sello]));
+  if (!HAY.finales) return;
 
   const lado = s * 0.34, este = numeroDeFinal(llegada), y = H * 0.155 + s * 0.3 - lado / 2;
   for (let n = 0; n < 8; n++) {
@@ -561,8 +595,51 @@ const NOMBRE_DE_ETIQUETA = { animal:'animal', pequeno:'pequeño', noche:'noche',
 let huecoSenalado = null;
 function etiquetaPrincipal(pesos) { return Object.keys(pesos).reduce((mejor, etiqueta) => pesos[etiqueta] > pesos[mejor] ? etiqueta : mejor); }
 function huecoConPista() { return arrastre ? arrastre.n : huecoSenalado; }
+
+const PESOS_A_LA_VISTA = {
+  LETRA_MINIMA: 12, LETRA_POR_PESO: 42,
+  SEPARACION: 16,
+  LO_TIENE: 0.5,
+  BRILLA_DESDE: 0.6,
+  APAGADA: 0.3,
+  ENCENDIDA: '#fff3c4', SIN_ENCENDER: '#9fb0ad', LUZ: 'rgba(255,214,140,',
+  TEXTO: { pide: 'la máquina pide', clave: 'grande: pesa más · encendida: lo tiene' },
+};
+
+function palabrasDeLaMaquina(hueco, id) {
+  const pesosDeLaMaquina = NEED[hueco].cree, T = PESOS_A_LA_VISTA;
+  return Object.keys(pesosDeLaMaquina).sort((a, b) => pesosDeLaMaquina[b] - pesosDeLaMaquina[a]).map(etiqueta => ({
+    texto: NOMBRE_DE_ETIQUETA[etiqueta], px: Math.round(T.LETRA_MINIMA + pesosDeLaMaquina[etiqueta] * T.LETRA_POR_PESO),
+    tiene: id ? Math.min(1, (OBJ[id].af[etiqueta] || 0) / T.LO_TIENE) : null }));
+}
+function dibujarPistaConPesos(hueco) {
+  const T = PESOS_A_LA_VISTA, id = arrastre ? arrastre.id : null, palabras = palabrasDeLaMaquina(hueco, id);
+  const conClave = HAY.guia && !guia.hecho.estabilizar && !!id;
+  let anchoPalabras = T.SEPARACION * (palabras.length - 1);
+  for (const palabra of palabras) { ctx.font = palabra.px + 'px VT323, monospace'; palabra.ancho = ctx.measureText(palabra.texto).width; anchoPalabras += palabra.ancho; }
+  ctx.font = '17px VT323, monospace';
+  const altoPalabras = Math.max(...palabras.map(palabra => palabra.px)), anchoClave = conClave ? ctx.measureText(T.TEXTO.clave).width : 0;
+  const ancho = Math.max(anchoPalabras, anchoClave, 150) + 28, alto = 26 + altoPalabras + 32 + (conClave ? 22 : 0);
+  const hx = PX(HUECO[hueco].x), hy = PY(HUECO[hueco].z), techoDeLaConsola = maquinaGeo().y0 - aireSobreLaConsola() - 14;
+  const y0 = hy + 30 + alto < techoDeLaConsola ? hy + 30 : hy - Math.max(64, U * 1.15) - alto;
+  const x0 = Math.max(8, Math.min(W - ancho - 8, hx - ancho / 2)), centro = x0 + ancho / 2, yPalabras = y0 + 26 + altoPalabras / 2;
+  placa(x0, y0, ancho, alto, 8, 'rgba(10,22,27,.9)', '#5d7375', 1.2);
+  texto(T.TEXTO.pide, centro, y0 + 14, 17, NEED[hueco].color, 0.85);
+  let x = centro - anchoPalabras / 2;
+  for (const palabra of palabras) {
+    const medio = x + palabra.ancho / 2, sinObjeto = palabra.tiene === null;
+    if (!sinObjeto && palabra.tiene >= T.BRILLA_DESDE) halo(ctx, medio, yPalabras, palabra.ancho * 0.75, palabra.px * 0.95, T.LUZ + (0.4 * palabra.tiene).toFixed(2) + ')');
+    texto(palabra.texto, medio, yPalabras, palabra.px, sinObjeto ? NEED[hueco].color : palabra.tiene >= T.BRILLA_DESDE ? T.ENCENDIDA : T.SIN_ENCENDER,
+      sinObjeto ? 0.9 : T.APAGADA + (1 - T.APAGADA) * palabra.tiene);
+    x += palabra.ancho + T.SEPARACION;
+  }
+  texto('él · ' + NOMBRE_DE_ETIQUETA[etiquetaPrincipal(NEED[hueco].fue)], centro, y0 + 26 + altoPalabras + 17, 19, '#ffb347', 1);
+  if (conClave) texto(T.TEXTO.clave, centro, y0 + alto - 14, 17, '#a7b3a8', 1);
+}
 function dibujarPistaDelHueco() {
+  if (!HAY.pista) return;
   const hueco = huecoConPista(); if (!hueco || !NEED[hueco]) return;
+  if (HAY.pesos) { dibujarPistaConPesos(hueco); return; }
   const alto = 44, ancho = 178, x = PX(HUECO[hueco].x), debajo = PY(HUECO[hueco].z) + 34, techoDeLaConsola = maquinaGeo().y0 - aireSobreLaConsola() - 14;
   const y = debajo + alto < techoDeLaConsola ? debajo : PY(HUECO[hueco].z) - 104;
   placa(x - ancho / 2, y - 6, ancho, alto, 8, 'rgba(10,22,27,.88)', '#5d7375', 1.2);
@@ -630,7 +707,7 @@ function dibujarSurtidorDePases() {
   if (pase.activo && ahora < pase.avisoHasta) texto(rotuloDelPase(), boca.x, boca.y + u * 0.5, Math.max(17, u * 0.3), ONIRIO.TINTA, 1);
 }
 function dibujarPaseActivo() {
-  if (!pase.activo) return;
+  if (!HAY.pases || !pase.activo) return;
   const m = monitorGeo(); dibujarBotella(m.x + 12, m.y + m.h + 30, 46); renglon(rotuloDelPase(), m.x + 28, m.y + m.h + 22, 19, ONIRIO.TINTA, 1);
 }
 
@@ -640,7 +717,8 @@ const PINTURA = {
   RADIO: 11, PASO: 30,
 };
 const pintura = { color:leerGuardado(CLAVES.PINTURA, null) };
-function colorDelRobot() { return pintura.color || '#c9d2c4'; }
+function pinturaPuesta() { return HAY.pintura ? pintura.color : null; }
+function colorDelRobot() { return pinturaPuesta() || '#c9d2c4'; }
 function aclarar(color, cuanto) {
   const n = parseInt(color.slice(1), 16), mezcla = canal => Math.round(canal + (255 - canal) * cuanto);
   return 'rgb(' + mezcla(n >> 16) + ',' + mezcla((n >> 8) & 255) + ',' + mezcla(n & 255) + ')';
@@ -663,7 +741,7 @@ function dibujarBotesDePintura() {
 }
 
 function pintarBrazosDelRobot(s) {
-  if (!pintura.color) return;
+  if (!pinturaPuesta()) return;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const lado of [0, 1]) { const q = brazo(lado);
     ctx.beginPath(); ctx.moveTo(...q.A); ctx.lineTo(...q.B); ctx.lineTo(...q.C);
@@ -721,6 +799,7 @@ function quitarTelaranas() { telaranas.length = 0; escoba.cogida = false; }
 function radioDeTelarana() { return Math.min(W, suelo) * TELARANA.TAMANO; }
 function centroDeTelarana(tela) { return { x:tela.fx * W, y:tela.fy * suelo }; }
 function tejerSiEsRaro(hueco, id, conforme) {
+  if (!HAY.telaranas) return;
   const esRaro = id !== VERDAD[hueco] && (conforme || maquina[hueco] === 'absurdo');
   if (!esRaro || yaTejio[hueco] || telaranas.length >= TELARANA.MAXIMAS) return;
   yaTejio[hueco] = true; distorsion++;
@@ -749,7 +828,7 @@ function escobaEnCasa() {
   return libre > 80 ? { x:g.x0 + g.w + libre / 2, y:g.y0 + 22 } : { x:W - 34, y:g.y0 - ESCOBA.PALO - 4 };
 }
 function cerdasDeEscoba() { return escoba.cogida ? { x:escoba.x, y:escoba.y } : escobaEnCasa(); }
-function enEscoba(e) { const c = cerdasDeEscoba(); return Math.abs(e.clientX - c.x) < 28 && e.clientY > c.y - 24 && e.clientY < c.y + ESCOBA.PALO + 10; }
+function enEscoba(e) { const c = cerdasDeEscoba(); return HAY.telaranas && Math.abs(e.clientX - c.x) < 28 && e.clientY > c.y - 24 && e.clientY < c.y + ESCOBA.PALO + 10; }
 function cogerEscoba(e) { escoba.cogida = true; escoba.x = e.clientX; escoba.y = e.clientY - ESCOBA.AGARRE; pitido('triangle', 400, 600, 0.06, 0.05); }
 function soltarEscoba() { escoba.cogida = false; }
 function moverEscoba(e) {
@@ -767,6 +846,7 @@ function barrer(recorrido) {
   }
 }
 function dibujarEscoba() {
+  if (!HAY.telaranas) return;
   const c = cerdasDeEscoba();
   if (!escoba.cogida && telaranas.length) halo(ctx, c.x, c.y + ESCOBA.PALO * 0.4, 38, ESCOBA.PALO * 0.7, 'rgba(255,228,176,' + (0.16 + 0.1 * Math.sin(ahora * 3)).toFixed(2) + ')');
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(escoba.cogida ? 0.16 : 0);
@@ -883,7 +963,7 @@ function radiarSiEraSuyo(hueco, id) {
 function mancharAlRobot() {
   const k = cab.grasa.length;
   if (k < manchasMaximas()) cab.grasa.push({ brazo:k % 2, u:0.22 + 0.56 * ((k * 0.37 + 0.1) % 1), v:1 });
-  radiacion.golpe = RADIACION.SEGUNDOS_DE_GOLPE; pitido('square', 180, 90, 0.22, 0.05);
+  radiacion.golpe = RADIACION.SEGUNDOS_DE_GOLPE; pitido('square', 180, 90, 0.22, 0.05); guiaAnotaRadiacion();
   if (cab.grasa.length >= manchasMaximas()) avisarExpulsion();
 }
 
@@ -986,7 +1066,7 @@ function irAlTaller() {
 }
 function llevarAlTaller() {
   cubrir(() => {
-    const sobras = tirado.slice().reverse().slice(0, TALLER.SOBRAS_A_LA_VISTA);
+    const sobras = haySobras() ? tirado.slice().reverse().slice(0, TALLER.SOBRAS_A_LA_VISTA) : [];
     cab.bandeja = sobras.map((id, i) => ({ id, i, fiel:false, conforme:false, estado:'bandeja', x:-1, y:-1, k:1 }));
     cab.visita = true; cab.potencia = 1; cab.coge = null; escena = 'cabina';
   });
@@ -1004,7 +1084,8 @@ function volverDelTaller() {
 }
 function rotuloDeEntrar() { return bloqueadoPorRadiacion() ? 'límpiate la radiación' : cab.visita ? 'volver al sueño' : 'entrar en el siguiente sueño'; }
 
-const TECLAS = ['lluvia', 'frio', 'calor', 'taller'];
+const TODAS_LAS_TECLAS = ['lluvia', 'frio', 'calor', 'taller'];
+function teclasPuestas() { return TODAS_LAS_TECLAS.filter(nombre => nombre === 'taller' ? HAY.taller : HAY.clima); }
 const TECLA = {
   lluvia: { rotulo:'lluvia', tinta:'#9fd8ff', luz:'rgba(159,216,255,.34)' },
   frio:   { rotulo:'frío',   tinta:'#b9ccff', luz:'rgba(150,180,255,.36)' },
@@ -1018,11 +1099,11 @@ const DIBUJO_DE_TECLA = {
   calor(x, y, r) { ctx.moveTo(x + r * 0.45, y); ctx.arc(x, y, r * 0.45, 0, 7); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.moveTo(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } },
   taller(x, y, r) { ctx.moveTo(x - r * 0.9, y - r * 0.05); ctx.arc(x, y - r * 0.05, r * 0.9, Math.PI, 0); ctx.closePath(); ctx.moveTo(x - r * 0.22, y - r * 0.05); ctx.lineTo(x - r * 0.2, y + r * 0.9); ctx.lineTo(x + r * 0.2, y + r * 0.9); ctx.lineTo(x + r * 0.22, y - r * 0.05); },
 };
-function teclaEn(e) { const sitios = maquinaGeo().teclas; return TECLAS.find(nombre => Math.hypot(e.clientX - sitios[nombre].x, e.clientY - sitios[nombre].y) < sitios[nombre].r + 7) || null; }
+function teclaEn(e) { const sitios = maquinaGeo().teclas; return teclasPuestas().find(nombre => Math.hypot(e.clientX - sitios[nombre].x, e.clientY - sitios[nombre].y) < sitios[nombre].r + 7) || null; }
 function pulsarTecla(nombre) { if (nombre === 'taller') irAlTaller(); else ponerClima(nombre); }
 function dibujarTeclas(g) {
-  if (!hayEnergia()) halo(ctx, g.teclas.taller.x, g.teclas.taller.y, 42, 42, 'rgba(215,243,207,' + (0.28 + 0.2 * Math.sin(ahora * 5)).toFixed(2) + ')');
-  for (const nombre of TECLAS) dibujarTecla(g.teclas[nombre], nombre, nombre === clima);
+  if (HAY.taller && !hayEnergia()) halo(ctx, g.teclas.taller.x, g.teclas.taller.y, 42, 42, 'rgba(215,243,207,' + (0.28 + 0.2 * Math.sin(ahora * 5)).toFixed(2) + ')');
+  for (const nombre of teclasPuestas()) dibujarTecla(g.teclas[nombre], nombre, nombre === clima);
 }
 function dibujarTecla(sitio, nombre, encendida) {
   const estilo = TECLA[nombre], { x, y, r } = sitio;
@@ -1039,9 +1120,12 @@ const MONITOR = {
   LETRA: 0.066,
   ESPORAS_A_LA_VISTA: 9,
 };
+
+const TIRA = { ESTRECHA: 540, SITIO: 32 };
+function tiraEstrecha() { return W < TIRA.ESTRECHA; }
 function monitorGeo() {
   const w = W < CONSOLA.ANCHA ? MONITOR.ANCHO_ESTRECHO : Math.max(MONITOR.ANCHO_ESTRECHO, Math.min(MONITOR.ANCHO, Math.min(W, H) * 0.36));
-  return { x:14, y:58, w, h:w * MONITOR.PROPORCION };
+  return { x:14, y:58 + (HAY.guia && tiraEstrecha() ? TIRA.SITIO : 0), w, h:w * MONITOR.PROPORCION };
 }
 function radiacionDelRobot() { return Math.min(1, resbalon() / manchasMaximas()); }
 function dibujarMonitorDelRobot() {
@@ -1051,9 +1135,9 @@ function dibujarMonitorDelRobot() {
   for (let y = m.y + 5; y < m.y + m.h - 3; y += 5) linea(ctx, [[m.x + 4, y], [m.x + m.w - 4, y]], 'rgba(159,216,196,.05)');
   dibujarFiguraDelRobot(m.x + m.w * 0.29, m.y + m.h * 0.52, m.h * 0.26);
   const letra = Math.max(13, m.w * MONITOR.LETRA);
-  dibujarLectura('energía', energia.nivel, hayEnergia() ? '#ffb347' : '#8a5a2a', xLecturas, m.y + m.h * 0.24, ancho, letra);
+  if (HAY.energia) dibujarLectura('energía', energia.nivel, hayEnergia() ? '#ffb347' : '#8a5a2a', xLecturas, m.y + m.h * 0.24, ancho, letra);
   dibujarLectura('radiación', radiacionDelRobot(), '#8dff5a', xLecturas, m.y + m.h * 0.54, ancho, letra);
-  dibujarEsporasDelRobot(xLecturas, m.y + m.h * 0.84, letra);
+  if (HAY.hongo) dibujarEsporasDelRobot(xLecturas, m.y + m.h * 0.84, letra);
 }
 
 function dibujarLectura(rotulo, nivel, color, x, y, ancho, letra) {
@@ -1071,7 +1155,7 @@ function dibujarEsporasDelRobot(x, y, letra) {
 function dibujarFiguraDelRobot(x, y, talla) {
   const separa = Math.min(4, distorsion) * 1.3;
   if (separa > 0.5) { trazarRobot(x - separa, y, talla, '#80dbd0', 0.5); trazarRobot(x + separa, y, talla, '#ce91a4', 0.45); }
-  trazarRobot(x, y, talla, pintura.color ? aclarar(pintura.color, 0.45) : '#d9efe6', 1);
+  trazarRobot(x, y, talla, pinturaPuesta() ? aclarar(pinturaPuesta(), 0.45) : '#d9efe6', 1);
   const latido = 0.75 + 0.25 * Math.sin(ahora * 3);
   halo(ctx, x, y - talla * 0.12, talla * 0.6, talla * 0.6, 'rgba(255,179,71,' + (0.55 * energia.nivel * latido).toFixed(2) + ')');
   ovalo(ctx, x, y - talla * 0.12, talla * 0.15, talla * 0.15, hayEnergia() ? '#ffb347' : '#5a4630');
@@ -1104,17 +1188,19 @@ const ENERGIA = {
 const energia = { nivel:1, avisoHasta:0, rotuloHasta:0 };
 function costeDeUnTiron() { return 1 / tironesDelDeposito(); }
 function llenarEnergia() { energia.nivel = 1; energia.avisoHasta = 0; }
-function hayEnergia() { return energia.nivel >= costeDeUnTiron() - 1e-6; }
+function hayEnergia() { return !HAY.energia || energia.nivel >= costeDeUnTiron() - 1e-6; }
 function recargarEnergia(dt) { if (ENERGIA.VUELVE_SOLA && !clima) energia.nivel = Math.min(1, energia.nivel + dt * costeDeUnTiron() / ENERGIA.SEGUNDOS_POR_TIRON); }
 function recargarConEsporas(esporas) { energia.nivel = Math.min(1, energia.nivel + esporas * ENERGIA.TIRONES_POR_ESPORA * costeDeUnTiron()); }
 function avisarSinEnergia() { energia.rotuloHasta = ahora + ENERGIA.SEGUNDOS_DE_ROTULO; energia.avisoHasta = ahora + ENERGIA.SEGUNDOS_DE_AVISO; pitido('square', 110, 80, 0.12, 0.05); }
 function gastarEnergia() {
+  if (!HAY.energia) return true;
   if (!hayEnergia()) { avisarSinEnergia(); return false; }
   energia.nivel -= costeDeUnTiron();
   return true;
 }
 
 function dibujarEnergia(g) {
+  if (!HAY.energia) return;
   const tubo = g.tubo, alto = tubo.bot - tubo.top, lleno = alto * energia.nivel, sinFuerza = ahora < energia.avisoHasta;
   placa(tubo.x - 8, tubo.top - 3, 16, alto + 6, 8, '#0b1418', sinFuerza ? '#ff6a5a' : '#3c5356', sinFuerza ? 2 : 1.2);
   if (lleno > 1) { ctx.beginPath(); ctx.roundRect(tubo.x - 5, tubo.bot - lleno, 10, lleno, 5); ctx.fillStyle = hayEnergia() ? '#ffb347' : '#8a5a2a'; ctx.fill(); }
@@ -1167,7 +1253,7 @@ function colocar(id, n) {
   quitarDeLaMano(id);
   bandeja = bandeja.filter(x => x !== id);
   if (puesto[n]) retirar(n);
-  puesto[n] = id; maquina[n] = m.clase; pendiente[n] = true;
+  puesto[n] = id; maquina[n] = m.clase; pendiente[n] = true; guia.hecho.poner = true;
   const o = ents[id]; o.sitio = n; o.x = HUECO[n].x; o.z = HUECO[n].z; o.h = 0.45; o.modo = 'casa'; o.golpe = 0;
   pitido('sine', 520, 380, 0.12, 0.06); pintarDebajo(); return true;
 }
@@ -1307,6 +1393,7 @@ function juzgarAqui(n) {
   if (j.clase === 'encaja') { el.estado = 'contento'; el.tEstado = 0.6; el.pendiente = null; asignado[n] = id; alAceptar(n, id); if (NEED[n].tipo === 'usa') { el.rutina = 'ir_arreglar'; el.reloj = 0; } pitido('sine', 520, 780, 0.12, 0.07); }
   else if (j.clase === 'absurdo') { el.estado = 'queja'; el.tEstado = 1.5; el.pendiente = { need:n, id, clase:'absurdo' }; }
   else { el.estado = 'rabieta'; el.tEstado = 2.1; el.pendiente = { need:n, id, clase:'no' }; ents[id].golpe = 0.4; pitido('sawtooth', 320, 90, 0.3, 0.05); }
+  guiaAnotaJuicio(j.clase);
   pintarDebajo();
 }
 
@@ -2005,7 +2092,7 @@ function dibujarSueno() {
       ctx.moveTo(g.x, g.y); ctx.lineTo(g.x + 2, g.y - 14); }
     trazo('#bcdbdd', 1.05, 0.30 * lluvia.fuerza);
   } else lluvia.gotas.length = 0;
-  dibujarClima(); dibujarTelaranas(); dibujarPistaDelHueco(); dibujarMaquina(); dibujarMonitorDelRobot(); dibujarPaseActivo(); dibujarRayosDeRadiacion(); dibujarEscoba();
+  dibujarClima(); dibujarTelaranas(); dibujarPistaDelHueco(); dibujarMaquina(); dibujarMonitorDelRobot(); dibujarPaseActivo(); dibujarRayosDeRadiacion(); dibujarEscoba(); dibujarCamino(); dibujarGuiaDelSueno(); dibujarTarjetaDelPrincipio();
 }
 
 function ficha(id, x, y, alto, alfa) {
@@ -2031,20 +2118,29 @@ const PALANCA = {
   DISPARO: 0.75,
 };
 
+const CONSOLA_COMPACTA = {
+  ANCHO: 760,
+  SITIO: 0.11,
+  MANO: [0.29, 0.57],
+  ANCHA:    { bin:0.11, lev:0.72, tubo:0.72, boton:0.89 },
+  ESTRECHA: { bin:0.2, lev:0.5, tubo:0.5, boton:0.8 },
+};
+function consolaCompacta() { return !HAY.clima && !HAY.taller && !HAY.energia; }
+
 function partesDeLaMano(ancha) {
-  const n = sitiosDeLaMano(), [desde, hasta] = ancha ? (n > 3 ? [0.17, 0.41] : [0.2, 0.4]) : (n > 3 ? [0.14, 0.86] : [0.2, 0.8]);
+  const n = sitiosDeLaMano(), [desde, hasta] = ancha ? (consolaCompacta() ? CONSOLA_COMPACTA.MANO : n > 3 ? [0.17, 0.41] : [0.2, 0.4]) : (n > 3 ? [0.14, 0.86] : [0.2, 0.8]);
   return Array.from({ length:n }, (_, i) => desde + (hasta - desde) * i / (n - 1));
 }
 function maquinaGeo() {
-  const ancha = W >= CONSOLA.ANCHA, margen = Math.max(12, Math.min(20, H * 0.015)), alto = CONSOLA.ALTO;
-  const h = alto + (ancha ? 0 : CONSOLA.ALTO_FILA_MANO + CONSOLA.ALTO_FILA_TECLAS), w = Math.min(W - 24, ancha ? CONSOLA.ANCHO_MAX : 440);
+  const ancha = W >= CONSOLA.ANCHA, margen = Math.max(12, Math.min(20, H * 0.015)), alto = CONSOLA.ALTO, compacta = consolaCompacta();
+  const h = alto + (ancha ? 0 : CONSOLA.ALTO_FILA_MANO + (teclasPuestas().length ? CONSOLA.ALTO_FILA_TECLAS : 0)), w = Math.min(W - 24, ancha ? (compacta ? CONSOLA_COMPACTA.ANCHO : CONSOLA.ANCHO_MAX) : 440);
   const x0 = W / 2 - w / 2, y0 = H - margen - h, yMandos = ancha ? y0 : y0 + CONSOLA.ALTO_FILA_MANO;
   const yTeclas = ancha ? yMandos + alto * 0.42 : yMandos + alto + CONSOLA.ALTO_FILA_TECLAS * 0.36;
   const en = parte => x0 + w * parte;
 
-  const partes = ancha ? { manos:[0.2, 0.3, 0.4], bin:0.08, lev:0.5, tubo:0.585, lluvia:0.66, frio:0.725, calor:0.79, taller:0.865, boton:0.945 }
+  const partes = compacta ? (ancha ? CONSOLA_COMPACTA.ANCHA : CONSOLA_COMPACTA.ESTRECHA) : ancha ? { manos:[0.2, 0.3, 0.4], bin:0.08, lev:0.5, tubo:0.585, lluvia:0.66, frio:0.725, calor:0.79, taller:0.865, boton:0.945 }
                        : { manos:[0.2, 0.5, 0.8], bin:0.17, lev:0.45, tubo:0.68, lluvia:0.14, frio:0.38, calor:0.62, taller:0.86, boton:0.86 };
-  const q = Math.min(84, ancha ? w * (sitiosDeLaMano() > 3 ? 0.082 : 0.095) : w / (sitiosDeLaMano() + 0.5)), yMano = ancha ? yMandos + alto * 0.8 : y0 + CONSOLA.ALTO_FILA_MANO - 6;
+  const q = Math.min(84, ancha ? w * (compacta ? CONSOLA_COMPACTA.SITIO : sitiosDeLaMano() > 3 ? 0.082 : 0.095) : w / (sitiosDeLaMano() + 0.5)), yMano = ancha ? yMandos + alto * 0.8 : y0 + CONSOLA.ALTO_FILA_MANO - 6;
   const tecla = nombre => ({ x:en(partes[nombre]), y:yTeclas, r:CONSOLA.RADIO_TECLA });
   return { h, w, x0, y0,
     manos:partesDeLaMano(ancha).map(parte => ({ x:en(parte), y:yMano, q })),
@@ -2052,7 +2148,7 @@ function maquinaGeo() {
     lev:{ x:en(partes.lev), top:yMandos + alto * 0.24, bot:yMandos + alto * 0.8 },
     tubo:{ x:en(partes.tubo), top:yMandos + alto * 0.3, bot:yMandos + alto * 0.82 },
     boton:{ x:en(partes.boton), y:yMandos + alto * 0.42, r:Math.min(22, w * 0.058) },
-    teclas:{ lluvia:tecla('lluvia'), frio:tecla('frio'), calor:tecla('calor'), taller:tecla('taller') } };
+    teclas:Object.fromEntries(teclasPuestas().map(nombre => [nombre, tecla(nombre)])) };
 }
 function sitioBandeja(i) { const g = maquinaGeo(), n = bandeja.length, q = Math.min(62, (W - 20) / Math.max(n, 1)); return { q, x:W / 2 + (i - (n - 1) / 2) * q, y:g.y0 - 10 - q * 0.5 }; }
 
@@ -2072,7 +2168,7 @@ function dibujarSitioDeMano(s) {
 
 function dibujarObjetoEnMano(o, s) {
   const a = o.sale, resto = a - 1, crece = a >= 1 ? 1 : 1 + 2.70158 * resto * resto * resto + 1.70158 * resto * resto;
-  const luz = RAREZA.LUZ[rarezaDe[o.id]] && !vaConElClima(o.id) ? RAREZA.LUZ[rarezaDe[o.id]] : vaConElClima(o.id) ? TECLA[clima].luz : cultivado[o.id] ? 'rgba(180,245,196,.34)' : 'rgba(63,242,255,' + (0.1 + 0.3 * (1 - a)).toFixed(2) + ')';
+  const luz = HAY.album && RAREZA.LUZ[rarezaDe[o.id]] && !vaConElClima(o.id) ? RAREZA.LUZ[rarezaDe[o.id]] : vaConElClima(o.id) ? TECLA[clima].luz : cultivado[o.id] ? 'rgba(180,245,196,.34)' : 'rgba(63,242,255,' + (0.1 + 0.3 * (1 - a)).toFixed(2) + ')';
   halo(ctx, s.x, s.y - s.q * 0.35, s.q * 0.62, s.q * 0.5, luz);
   const gesto = gestoDeReaccion(o);
   if (!(arrastre && arrastre.id === o.id)) piezaIlustrada(o.id, s.x + gesto.dx, s.y + (1 - a) * 14, tallaEn(o.id, s.q) * Math.max(0.05, crece), null, Math.min(1, a * 2.5) * gesto.alfa);
@@ -2129,23 +2225,24 @@ const CIUDAD = {
   AIRE_CON_PLACA: 32,
 };
 const ciudad = { puesta:true, lamina:null, clave:'' };
-function hayCiudad() { return ciudad.puesta && typeof pintarConsolaCiudad === 'function' && typeof animarConsolaCiudad === 'function'; }
+function hayCiudad() { return HAY.ciudad && ciudad.puesta && typeof pintarConsolaCiudad === 'function' && typeof animarConsolaCiudad === 'function'; }
 function aireSobreLaConsola() { return hayCiudad() ? CIUDAD.AIRE_EN_EL_SUELO : CIUDAD.AIRE_CON_PLACA; }
 function estadoParaLaCiudad() { return { energia:energia.nivel, radiacion:radiacionDelRobot(), distorsion:Math.min(1, distorsion / TELARANA.MAXIMAS), clima }; }
+function geoParaLaCiudad(g) { return Object.keys(g.teclas).length ? g : { ...g, teclas:{ estabilizar:g.boton } }; }
 function laminaDeLaCiudad(g) {
-  const clave = [W, H, dpr, sitiosDeLaMano()].join('·');
+  const clave = [W, H, dpr, sitiosDeLaMano(), g.w, g.h, teclasPuestas().join()].join('·');
   if (ciudad.lamina && ciudad.clave === clave) return ciudad.lamina;
   const lienzo = document.createElement('canvas');
   lienzo.width = Math.ceil((g.w + CIUDAD.LADOS * 2) * dpr); lienzo.height = Math.ceil((g.h + CIUDAD.ARRIBA) * dpr);
   const c = lienzo.getContext('2d'); c.scale(dpr, dpr); c.translate(CIUDAD.LADOS - g.x0, CIUDAD.ARRIBA - g.y0);
-  pintarConsolaCiudad(c, g);
+  pintarConsolaCiudad(c, geoParaLaCiudad(g));
   ciudad.lamina = lienzo; ciudad.clave = clave;
   return lienzo;
 }
 function dibujarFondoDeConsola(g) {
   if (!hayCiudad()) { dibujarPlacaDeConsola(g); return; }
   ctx.drawImage(laminaDeLaCiudad(g), g.x0 - CIUDAD.LADOS, g.y0 - CIUDAD.ARRIBA, g.w + CIUDAD.LADOS * 2, g.h + CIUDAD.ARRIBA);
-  animarConsolaCiudad(ctx, g, ahora, estadoParaLaCiudad());
+  animarConsolaCiudad(ctx, geoParaLaCiudad(g), ahora, estadoParaLaCiudad());
 }
 
 function dibujarPlacaDeConsola(g) {
@@ -2518,6 +2615,7 @@ function sacudido(sh, e) {
 }
 cv.addEventListener('pointerdown', e => {
   if (escena !== 'sueno' || fundidoDir) return; sonidoListo();
+  if (tarjetaAbierta()) { tocarLaTarjeta(); return; }
   if (enEscoba(e)) { cogerEscoba(e); cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; return; }
   if (enBotonEstabilizar(e)) { pulsarEstabilizar(); return; }
   const tecla = teclaEn(e);
@@ -2611,13 +2709,13 @@ function entrar() {
   if (bloqueadoPorRadiacion()) { pitido('square', 120, 100, 0.12, 0.05); return; }
   destilarLoCargado();
   if (cab.visita) { volverDelTaller(); return; }
-  if (cab.frasco < 1) return;
+  if (HAY.hongo && cab.frasco < 1) return;
   const p = Math.min(cab.potencia, cab.frasco, 3); cab.frasco -= p; recargarConEsporas(p); pitido('sine', 220, 440, 0.4, 0.06);
   cubrir(() => { sembrado = cab.bandeja.filter(b => b.estado !== 'bandeja').map(b => b.id); for (const id of sembrado) comido[id] = true; guardarHerencia(); ronda++; escena = 'sueno'; iniciarSueno(0); });
 }
 
-function guardarHerencia() { try { localStorage.setItem('huecos_v1_herencia', JSON.stringify(Object.keys(comido).slice(-2))); } catch (e) {} }
-function leerHerencia() { try { const h = JSON.parse(localStorage.getItem('huecos_v1_herencia') || '[]'); return Array.isArray(h) ? h.filter(id => OBJ[id]).slice(0, 2) : []; } catch (e) { return []; } }
+function guardarHerencia() { if (!HAY.hongo) return; try { localStorage.setItem('huecos_v1_herencia', JSON.stringify(Object.keys(comido).slice(-2))); } catch (e) {} }
+function leerHerencia() { if (!HAY.hongo) return []; try { const h = JSON.parse(localStorage.getItem('huecos_v1_herencia') || '[]'); return Array.isArray(h) ? h.filter(id => OBJ[id]).slice(0, 2) : []; } catch (e) { return []; } }
 function reiniciar() {
   cubrir(() => { const herencia = leerHerencia(); for (const id in comido) delete comido[id]; for (const id in usado) delete usado[id]; sembrado = herencia; historia = []; distorsion = 0; ronda = 1;
     Object.assign(cab, { grasa:[], humedad:0.3, listas:0, brotando:[], frasco:0, potencia:1, bandeja:[], coge:null, vuelan:[] }); cab.visita = false; clima = null; radiacion.expulsado = false; radiacion.expulsionEn = 0; quitarTelaranas(); llenarEnergia(); reloj.ciclos = 0; escena = 'sueno'; iniciarSueno(0); });
@@ -2627,7 +2725,8 @@ const ORDEN = { AIRE: 10, ALTO_DE_REPISA: 0.8 };
 function finDelPlano() { const filas = Math.ceil(sistemasDelRobot().length / 2); return PLANO.ARRIBA + PLANO.LETRA * 0.92 * (3 + filas * 4 + 1.2); }
 function geo() {
   const g = geoDeSiempre();
-  if (W >= PLANO.ANCHO_MINIMO) g.bandeja.y = Math.max(g.bandeja.y, finDelPlano() + ORDEN.AIRE + g.s * ORDEN.ALTO_DE_REPISA);
+  if (!HAY.hongo) g.boton.y = g.mon.y + g.s * CABINA_MINIMA.BOTON;
+  if (HAY.onirio && W >= PLANO.ANCHO_MINIMO) g.bandeja.y = Math.max(g.bandeja.y, finDelPlano() + ORDEN.AIRE + g.s * ORDEN.ALTO_DE_REPISA);
   return g;
 }
 function geoDeSiempre() {
@@ -2664,7 +2763,7 @@ function actualizarCabina(dt) {
 
     for (let i = cab.grasa.length - 1; i >= 0; i--) { const q = puntoGrasa(cab.grasa[i]);
       if (Math.hypot(px - q[0], py - q[1]) < s * 0.6 && mov > 0) { cab.grasa[i].v -= mov / (s * 15); soltarEspuma(q[0], q[1], s, mov); if (Math.random() < 0.2) pitido('sawtooth', 240, 180, 0.04, 0.012);
-        if (cab.grasa[i].v <= 0) { cab.grasa.splice(i, 1); pasarTiempo(RELOJ.ACTO.limpiar); pitido('sine', 660, 990, 0.12, 0.05); } } }
+        if (cab.grasa[i].v <= 0) { cab.grasa.splice(i, 1); pasarTiempo(RELOJ.ACTO.limpiar); guia.hecho.limpiar = true; pitido('sine', 660, 990, 0.12, 0.05); } } }
   }
   for (const u of ['panuelo', 'regadera']) if (cab.coge !== u) { cab[u].x += (CASA_UTIL[u][0] - cab[u].x) * Math.min(1, dt * 7); cab[u].y += (CASA_UTIL[u][1] - cab[u].y) * Math.min(1, dt * 7); }
 
@@ -2716,20 +2815,20 @@ function carcasaCabina(g,s){
   placa(m.x-m.w/2-s*.08,m.y-m.h/2-s*.08,m.w+s*.16,m.h+s*.16,s*.13,'#15262e','#617579');
   for(const x of [left+s*.14,left+ancho-s*.14]) for(const y of [top+s*.14,bajo-s*.14]) tornillo(x,y,s);
   const centro=d.x;
-  ovalo(ctx,centro,d.y,d.r*1.21,d.r*1.21,'#14252c');
-  for(let k=0;k<15;k++){const a=(k/14)*Math.PI*1.25+Math.PI*.875;
+  if(HAY.hongo)ovalo(ctx,centro,d.y,d.r*1.21,d.r*1.21,'#14252c');
+  for(let k=0;HAY.hongo&&k<15;k++){const a=(k/14)*Math.PI*1.25+Math.PI*.875;
     linea(ctx,[[centro+Math.cos(a)*d.r*1.12,d.y+Math.sin(a)*d.r*1.12],[centro+Math.cos(a)*d.r*1.23,d.y+Math.sin(a)*d.r*1.23]],'#a1a99c',1);}
 
   const ban=g.bandeja;
-  placa(ban.x-ban.paso*1.64,ban.y-s*.98,ban.paso*3.28,s*1.19,s*.1,'#26363a','#6a7c7d');
+  if(haySobras())placa(ban.x-ban.paso*1.64,ban.y-s*.98,ban.paso*3.28,s*1.19,s*.1,'#26363a','#6a7c7d');
   const nb=cab.bandeja.length, pb=Math.min(ban.paso,ban.paso*3.1/Math.max(nb,1));
   for(let k=0;k<nb;k++){
     const x=ban.x+(k-(nb-1)/2)*pb;
     placa(x-pb*.47,ban.y-s*.90,pb*.94,s*.95,s*.08,'#18292e','#40575a');
   }
   const f=g.frasco;
-  placa(f.x-s*.43,f.y-s*.55,s*.86,s*1.07,s*.13,'#1b3038','#526b70');
-  halo(ctx,f.x,f.y,s*.45,s*.57,'rgba(129,201,192,.14)');
+  if(HAY.hongo){placa(f.x-s*.43,f.y-s*.55,s*.86,s*1.07,s*.13,'#1b3038','#526b70');
+  halo(ctx,f.x,f.y,s*.45,s*.57,'rgba(129,201,192,.14)');}
 }
 function hongoDeCultivo(g,s){
   const h=g.hongo, seco=Math.max(0,.40-cab.humedad)*1.6;
@@ -2799,7 +2898,7 @@ function dibujarCabina() {
   const sep = Math.min(3, distorsion)*s*.085+s*.012;
   const fy=m.y+m.h*.38;
   halo(ctx,m.x,m.y,m.w*.46,m.h*.55,'rgba(118,193,166,.18)');
-  for(const [dx,col,al] of [[-sep,'#80dbd0',.46],[sep,'#ce91a4',.41],[0,'#e1ddc2',usar ? .93 :.46]]){
+  for(const [dx,col,al] of [[-sep,'#80dbd0',.46],[sep,'#ce91a4',.41],[0,'#e1ddc2',(usar || !HAY.hongo) ? .93 :.46]]){
     ctx.save();ctx.translate(m.x+dx,fy);ctx.scale(s,s);ctx.globalAlpha=al;
     const cuerpo=perfilDelMonitor;
     if(!dx){ctx.fillStyle='#809c91';ctx.fill(cuerpo);}
@@ -2808,29 +2907,34 @@ function dibujarCabina() {
   ctx.beginPath(); for (let i = 0; i < 6 + distorsion * 10; i++) { const r1 = Math.sin(i * 12.9 + Math.floor(t * 14) * 78.2) * 43758.5, r2 = Math.sin(i * 4.1 + Math.floor(t * 14) * 11.7) * 12543.1; const x = m.x - m.w / 2 + (r1 - Math.floor(r1)) * m.w, y = m.y - m.h / 2 + (r2 - Math.floor(r2)) * m.h; ctx.moveTo(x, y); ctx.lineTo(x + s * 0.3, y); } trazo('#ffe9c0', 1, 0.18 + 0.06 * distorsion);
   ctx.restore();
 
+  const f = g.frasco;
+  if (HAY.hongo) {
   const d = g.dial, ang = (-60 + (cab.potencia - 1) * 60) * Math.PI / 180;
   for (let i = 0; i < 3; i++) { const a = (-60 + i * 60 - 90) * Math.PI / 180; ctx.beginPath(); ctx.arc(d.x + Math.cos(a) * d.r * 1.65, d.y + Math.sin(a) * d.r * 1.65, s * 0.07, 0, 7); if (i < usar) { ctx.fillStyle = '#d9fff0'; ctx.fill(); } trazo('#d9fff0', 1.4, i < cab.potencia ? 0.9 : 0.3); }
   ovalo(ctx,d.x,d.y,d.r,d.r,degradado(ctx,d.y-d.r,d.y+d.r,[[0,'#91a39a'],[.47,'#586e6b'],[1,'#21363c']]));
   for(let i=0;i<32;i++){const a=i*Math.PI/16;linea(ctx,[[d.x+Math.cos(a)*d.r*.87,d.y+Math.sin(a)*d.r*.87],[d.x+Math.cos(a)*d.r*.98,d.y+Math.sin(a)*d.r*.98]],'#263e43',1.2);}
   ovalo(ctx,d.x,d.y,d.r*.82,d.r*.82,degradado(ctx,d.y-d.r,d.y+d.r,[[0,'#596b69'],[1,'#253b40']]));
   ctx.beginPath(); ctx.moveTo(d.x + Math.sin(ang) * d.r * 0.3, d.y - Math.cos(ang) * d.r * 0.3); ctx.lineTo(d.x + Math.sin(ang) * d.r * 0.85, d.y - Math.cos(ang) * d.r * 0.85); ctx.lineCap = 'round'; trazo('#ffb347', 4, 1);
-  const f = g.frasco; ctx.beginPath(); ctx.rect(f.x - s * 0.36, f.y - s * 0.36, s * 0.72, s * 0.82); ctx.rect(f.x - s * 0.2, f.y - s * 0.5, s * 0.4, s * 0.14); trazo('#ffe9c0', 1.6, 0.8);
+  ctx.beginPath(); ctx.rect(f.x - s * 0.36, f.y - s * 0.36, s * 0.72, s * 0.82); ctx.rect(f.x - s * 0.2, f.y - s * 0.5, s * 0.4, s * 0.14); trazo('#ffe9c0', 1.6, 0.8);
   for (let i = 0; i < Math.min(cab.frasco, 12); i++) { ctx.beginPath(); ctx.arc(f.x - s * 0.22 + (i % 4) * s * 0.15, f.y + s * 0.32 - Math.floor(i / 4) * s * 0.16, s * 0.055, 0, 7); ctx.fillStyle = '#d9fff0'; ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1; }
   texto('esporas', f.x, f.y + s * .72, s * .28, '#c2c6af', 1);
 
   linea(ctx,[[f.x-s*.27,f.y-s*.25],[f.x-s*.27,f.y+s*.23]],'#a8d1c5',2);
+  }
 
-  const b = g.boton, listo = !bloqueadoPorRadiacion() && (cab.visita || cab.frasco >= 1);
+  const b = g.boton, listo = !bloqueadoPorRadiacion() && (cab.visita || !HAY.hongo || cab.frasco >= 1);
   ctx.beginPath(); ctx.rect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h); ctx.fillStyle = listo ? 'rgba(255,179,71,0.12)' : 'rgba(5,4,10,0.5)'; ctx.fill(); trazo('#ffb347', 2, listo ? 0.5 + 0.3 * Math.sin(t * 3) : 0.25);
   let pxTxt = s * 0.4; ctx.font = Math.round(pxTxt) + 'px VT323, monospace'; const anchoTxt = ctx.measureText(rotuloDeEntrar()).width; if (anchoTxt > b.w - 30) pxTxt *= (b.w - 30) / anchoTxt;
   texto(rotuloDeEntrar(), b.x, b.y, pxTxt, '#ffe9c0', listo ? 1 : 0.35);
 
   const h=g.hongo;
+  if (HAY.hongo) {
   hongoDeCultivo(g,s);
 
   const gx = h.x + s * 1.5, gy = h.y - s * 0.25, gr = s * 0.52, a0 = Math.PI * 1.1, a1 = Math.PI * 1.9, aH = a0 + (a1 - a0) * cab.humedad;
   ctx.beginPath(); ctx.arc(gx, gy, gr, a0, a1); trazo('#a08a6a', 1.5, 0.8); ctx.beginPath(); ctx.arc(gx, gy, gr, a0 + (a1 - a0) * 0.4, a0 + (a1 - a0) * 0.8); trazo('#d9fff0', 4, 0.8);
   ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(aH) * gr * 0.9, gy + Math.sin(aH) * gr * 0.9); trazo('#ffb347', 2.5, 1); texto('humedad', gx, gy - s * 0.78, s * 0.32, '#b9b39b', 1);
+  }
 
   for (const lado of [0, 1]) { const q = brazo(lado); tubo(q.A, q.B, s * 0.5); tubo(q.B, q.C, s * 0.42);
     for(const p of [q.B,q.C]){
@@ -2851,17 +2955,18 @@ function dibujarCabina() {
     ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.arc(p[0] + r * 0.7, p[1] + r * 0.5, r * 0.5, 0, 7); ctx.arc(p[0] - r * 0.5, p[1] + r * 0.8, r * 0.35, 0, 7); ctx.fillStyle = '#3f5a2a'; ctx.globalAlpha = 0.95; ctx.fill(); ctx.globalAlpha = 1; trazo('#8dff5a', 1.6, 0.9);
     const k = Math.floor(t * 9 + gr2.u * 50), f1 = Math.sin(k * 91.7) * 43758.5, f2 = f1 - Math.floor(f1); if (f2 < 0.5 * gr2.v) { ctx.beginPath(); ctx.moveTo(p[0], p[1] - r); ctx.lineTo(p[0] + (f2 - 0.25) * s, p[1] - r - s * 0.3); trazo('#fff3c4', 1.6, 0.9); } }
 
-  ctx.beginPath(); ctx.moveTo(g.bandeja.x - g.bandeja.paso * 1.6, g.bandeja.y + s * 0.12); ctx.lineTo(g.bandeja.x + g.bandeja.paso * 1.6, g.bandeja.y + s * 0.12); trazo('#ffb347', 1.5, 0.5);
+  if (haySobras()) { ctx.beginPath(); ctx.moveTo(g.bandeja.x - g.bandeja.paso * 1.6, g.bandeja.y + s * 0.12); ctx.lineTo(g.bandeja.x + g.bandeja.paso * 1.6, g.bandeja.y + s * 0.12); trazo('#ffb347', 1.5, 0.5); }
   for (const it of cab.bandeja) { if (it.estado === 'comido' || it.estado === 'destilado') continue; const alto = s * 0.8 * Math.max(0.05, it.k) * Math.min(1, 3.3 / Math.max(cab.bandeja.length, 1));
     if (it.fiel) { const gl = ctx.createRadialGradient(it.x, it.y - alto / 2, 0, it.x, it.y - alto / 2, s * 0.8); gl.addColorStop(0, 'rgba(255,214,140,0.35)'); gl.addColorStop(1, 'rgba(255,214,140,0)'); ctx.fillStyle = gl; ctx.fillRect(it.x - s, it.y - alto / 2 - s, s * 2, s * 2); }
     if (it.conforme) { icono(it.id, it.x - 2.5, it.y, alto, '#3ff2ff', 0.7, 2); icono(it.id, it.x + 2.5, it.y, alto, '#ff6a9a', 0.7, 2); }
     icono(it.id, it.x, it.y, alto, it.fiel ? '#fff3c4' : '#ffd27a', 1, it.fiel ? 2.4 : 1.8); }
 
-  for (const u of ['panuelo', 'regadera']) if (cab.coge !== u) { const ux = cab[u].x * W, uy = cab[u].y * H + s * 0.42, br = ctx.createRadialGradient(ux, uy, 0, ux, uy, s * 0.9);
+  for (const u of utilesDelTaller()) if (cab.coge !== u) { const ux = cab[u].x * W, uy = cab[u].y * H + s * 0.42, br = ctx.createRadialGradient(ux, uy, 0, ux, uy, s * 0.9);
     br.addColorStop(0, 'rgba(255,228,176,' + (0.11 + 0.06 * Math.sin(t * 2.4)) + ')'); br.addColorStop(1, 'rgba(255,228,176,0)'); ctx.fillStyle = br;
     ctx.save(); ctx.translate(ux, uy); ctx.scale(1, 0.4); ctx.translate(-ux, -uy); ctx.fillRect(ux - s, uy - s, s * 2, s * 2); ctx.restore(); }
   const px = cab.panuelo.x * W, py = cab.panuelo.y * H, ond = cab.coge === 'panuelo' ? Math.sin(t * 18) * Math.min(1, cab.vel / (s * 10)) * s * 0.08 : 0;
   dibujarEspuma(); dibujarCepillo(px, py, s, cab.coge === 'panuelo');
+  if (HAY.hongo) {
   const rgx = cab.regadera.x * W, rgy = cab.regadera.y * H;
   ctx.save(); ctx.translate(rgx, rgy); ctx.rotate(cab.riega ? -0.45 : 0);
   ctx.beginPath(); ctx.rect(-s * 0.36, -s * 0.3, s * 0.72, s * 0.6); ctx.fillStyle = '#4c6a71'; ctx.fill(); trazo('#d7ddcf', 1.8, 1);
@@ -2869,11 +2974,22 @@ function dibujarCabina() {
   ctx.beginPath(); ctx.moveTo(-s * 0.36, s * 0.1); ctx.lineTo(-s * 0.8, -s * 0.3); ctx.moveTo(s * 0.36, -s * 0.2); ctx.quadraticCurveTo(s * 0.75, 0, s * 0.36, s * 0.2); ctx.lineCap = 'round'; trazo('#1b2c32', 7, 1); trazo('#9fb3b1', 3.5, 1);
   ctx.beginPath(); ctx.moveTo(-s * 0.3, s * 0.02); ctx.lineTo(s * 0.3, s * 0.02); ctx.shadowColor = '#3ff2ff'; ctx.shadowBlur = 8; trazo('#3ff2ff', 2.5, 0.9); ctx.shadowBlur = 0; ctx.restore();
   if (cab.riega) { const bx = rgx - s * 0.84, by = rgy - s * 0.02; ctx.beginPath(); ctx.setLineDash([6, 6]); ctx.lineDashOffset = -t * 60; ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx - s * 0.1, (by + h.capY) / 2, g.hongo.x + (bx - g.hongo.x) * 0.4, h.capY - s * 0.2); ctx.shadowColor = '#3ff2ff'; ctx.shadowBlur = 8; trazo('#3ff2ff', 2.5, 0.9); ctx.shadowBlur = 0; ctx.setLineDash([]); }
+  }
 
   for (const v of cab.vuelan) { const k = v.t, x = v.x + (f.x - v.x) * k, y = v.y + (f.y - v.y) * k - Math.sin(k * Math.PI) * s * 1.2; ctx.beginPath(); ctx.arc(x, y, s * 0.07, 0, 7); ctx.fillStyle = '#d9fff0'; ctx.fill(); }
-  dibujarPlanoDelTaller(); dibujarLibroDelAlbum(); dibujarDestilador(); dibujarBotesDePintura(); dibujarSurtidorDePases(); dibujarRelojDelTaller();
-  dibujarMonitorDelRobot(); dibujarAlbum();
+  if (HAY.onirio) { dibujarPlanoDelTaller(); dibujarDestilador(); }
+  if (HAY.album) dibujarLibroDelAlbum();
+  if (HAY.pintura) dibujarBotesDePintura();
+  if (HAY.pases) dibujarSurtidorDePases();
+  if (HAY.ciclos) dibujarRelojDelTaller();
+  dibujarMonitorDelRobot(); dibujarAlbum(); dibujarGuiaDeLaCabina();
 }
+
+const CABINA_MINIMA = { BOTON: 2.0 };
+function haySobras() { return HAY.hongo || HAY.onirio; }
+function utilesDelTaller() { return HAY.hongo ? ['panuelo', 'regadera'] : ['panuelo']; }
+function hayQueHacerEnElTaller() { return cab.grasa.length > 0 || HAY.hongo || HAY.onirio || HAY.album || HAY.pases || HAY.pintura; }
+function pasarAlSiguienteSueno() { sembrado = []; ronda++; escena = 'sueno'; iniciarSueno(0); }
 
 function cerrarSueno() {
   if (escena !== 'sueno' || fundidoDir) return;
@@ -2884,7 +3000,7 @@ function cerrarSueno() {
     const d = { tapa, conforme, animal:(af.animal || 0) >= 0.5, arde:ardeDe(id) }, como = conforme ? 'se quejó y acabó conformándose' : 'lo quiso desde el principio';
     return { need:n, id, tipo:NEED[n].tipo, rotulo:NEED[n].rotulo, color:NEED[n].color, fiel:id === VERDAD[n], conforme, maquina:maquina[n], como, hizo:h.hizo(d), reserva:h.reserva(d) }; });
   const hoja = { res, frag, tapa, frio, verdad:NEEDS.map(n => VERDAD[n]).filter(Boolean), colas:{}, listo:null, sonadas:0, sobras:[...new Set([...idsEnMano(), ...tirado.slice().reverse()])].filter(id => id && !traidos.includes(id)).slice(0, 4) };
-  historia.push(hoja); gastarPase(); pitido('sine', 330, 165, 0.5, 0.06);
+  historia.push(hoja); gastarPase(); pitido('sine', 330, 165, 0.5, 0.06); guia.hecho.estabilizar = true;
   pedirColas(hoja);
   cubrir(() => {
     for (const r of res) {
@@ -2896,12 +3012,14 @@ function cerrarSueno() {
 }
 
 function seguir() {
+
   if (escena !== 'balance' || fundidoDir) return;
   const hoja = historia[historia.length - 1];
   cubrir(() => {
-    if (ronda >= FRAG.length) { apuntarFinal(); escena = 'fin'; return; }
+    if (ronda >= FRAG.length) { apuntarFinal(); escena = 'fin'; fin.pagina = 0; return; }
+    if (!hayQueHacerEnElTaller()) { pasarAlSiguienteSueno(); return; }
     escena = 'cabina'; cab.visita = false;
-    cab.bandeja = hoja.sobras.map((id, i) => ({ id, i, fiel:false, conforme:false, estado:'bandeja', x:-1, y:-1, k:1 }));
+    cab.bandeja = (haySobras() ? hoja.sobras : []).map((id, i) => ({ id, i, fiel:false, conforme:false, estado:'bandeja', x:-1, y:-1, k:1 }));
     cab.brotando.push(1.5);
     cab.humedad = Math.max(0.1, cab.humedad - 0.25); cab.potencia = 1; cab.coge = null;
     cab.panuelo.x = CASA_UTIL.panuelo[0]; cab.panuelo.y = CASA_UTIL.panuelo[1]; cab.regadera.x = CASA_UTIL.regadera[0]; cab.regadera.y = CASA_UTIL.regadera[1];
@@ -2951,8 +3069,10 @@ function dibujarFin() {
   const px = Math.max(17, s * 0.31), alto = px * 1.12, xi = x0 + s * 0.5, wi = s * 2.5, paso = s * 0.8;
   let y = H * 0.155;
 
+  if (!HAY.historia) {
   const fue = historia.flatMap(h => h.verdad), xv = estrecho ? xi : xi + s * 3.6, yv = estrecho ? y + s * 0.55 : y;
   y += estrecho ? s * 1.45 : s * 0.85;
+  }
   historia.forEach((hoja, i) => {
     ctx.beginPath(); ctx.moveTo(xi, y); ctx.lineTo(x0 + papel - s * 0.5, y); trazo('#657979', 1, 0.6);
     y += s * 0.15;
@@ -2963,6 +3083,7 @@ function dibujarFin() {
     for (const r of hoja.res) { const lineas = partir(OBJ[r.id].nombre + ' — ' + (hoja.colas[r.need] || r.reserva), ancho, px); for (const l of lineas) { renglon(l, tx, yy, px, '#d9d0b4', 1); yy += alto; } }
     y = Math.max(y + s * 0.95, yy) + s * 0.12;
   });
+  if (HAY.guia) texto(fraseDeLlegada(), W / 2, Math.min(y + s * 0.45, H * 0.84 - s * 0.45), Math.max(22, s * 0.42), GUIA.TINTA, 1);
 }
 
 function dentro(e, x, y, r) { return Math.hypot(e.clientX - x, e.clientY - y) < r; }
@@ -2970,22 +3091,22 @@ cv.addEventListener('pointerdown', e => {
   if (escena !== 'cabina' || fundidoDir) return; sonidoListo();
   const g = geo(), s = g.s; cab.ux = e.clientX; cab.uy = e.clientY;
   if (album.abierto) { pulsarEnElAlbum(e); return; }
-  if (enLibroDelAlbum(e)) { abrirAlbum(); return; }
-  const mejoraPulsada = mejoraEn(e);
+  if (HAY.album && enLibroDelAlbum(e)) { abrirAlbum(); return; }
+  const mejoraPulsada = HAY.onirio ? mejoraEn(e) : null;
   if (mejoraPulsada) { comprarMejora(mejoraPulsada); return; }
-  if (enElDestilador(e) && cargadosEnElDestilador().length) { destilarLoCargado(); return; }
-  const bote = boteDePinturaEn(e);
+  if (HAY.onirio && enElDestilador(e) && cargadosEnElDestilador().length) { destilarLoCargado(); return; }
+  const bote = HAY.pintura ? boteDePinturaEn(e) : null;
   if (bote !== null) { pintarRobot(bote); return; }
-  if (enElSurtidor(e)) { if (pase.botella) { cab.coge = pase.botella; cv.setPointerCapture(e.pointerId); pitido('triangle', 400, 600, 0.06, 0.05); } else comprarBotella(); return; }
+  if (HAY.pases && enElSurtidor(e)) { if (pase.botella) { cab.coge = pase.botella; cv.setPointerCapture(e.pointerId); pitido('triangle', 400, 600, 0.06, 0.05); } else comprarBotella(); return; }
   for (const b of cab.bandeja) if (b.estado === 'bandeja' && dentro(e, b.x, b.y - s * 0.35, s * 0.6)) { cab.coge = b; cv.setPointerCapture(e.pointerId); pitido('triangle', 400, 600, 0.06, 0.05); return; }
-  for (const u of ['panuelo', 'regadera']) if (dentro(e, cab[u].x * W, cab[u].y * H, s * 0.65)) { cab.coge = u; cv.setPointerCapture(e.pointerId); pitido('triangle', 400, 600, 0.06, 0.05); return; }
-  if (dentro(e, g.dial.x, g.dial.y, g.dial.r * 1.5)) { const max = Math.max(1, Math.min(3, cab.frasco)); cab.potencia = cab.potencia % max + 1; pitido('square', 880, 620, 0.04, 0.04); return; }
+  for (const u of utilesDelTaller()) if (dentro(e, cab[u].x * W, cab[u].y * H, s * 0.65)) { cab.coge = u; cv.setPointerCapture(e.pointerId); pitido('triangle', 400, 600, 0.06, 0.05); return; }
+  if (HAY.hongo && dentro(e, g.dial.x, g.dial.y, g.dial.r * 1.5)) { const max = Math.max(1, Math.min(3, cab.frasco)); cab.potencia = cab.potencia % max + 1; pitido('square', 880, 620, 0.04, 0.04); return; }
   if (Math.abs(e.clientX - g.boton.x) < g.boton.w / 2 && Math.abs(e.clientY - g.boton.y) < g.boton.h / 2) entrar();
 });
 cv.addEventListener('pointermove', e => {
   if (escena !== 'cabina') return; const g = geo(), s = g.s;
   if (album.abierto) { album.sobre = celdaDelAlbumEn(e); cv.style.cursor = 'pointer'; return; }
-  if (!cab.coge) { let sobre = false; for (const b of cab.bandeja) if (b.estado === 'bandeja' && dentro(e, b.x, b.y - s * 0.35, s * 0.6)) sobre = true; for (const u of ['panuelo', 'regadera']) if (dentro(e, cab[u].x * W, cab[u].y * H, s * 0.65)) sobre = true; cv.style.cursor = sobre ? 'grab' : (dentro(e, g.dial.x, g.dial.y, g.dial.r * 1.5) ? 'pointer' : ''); return; }
+  if (!cab.coge) { let sobre = false; for (const b of cab.bandeja) if (b.estado === 'bandeja' && dentro(e, b.x, b.y - s * 0.35, s * 0.6)) sobre = true; for (const u of utilesDelTaller()) if (dentro(e, cab[u].x * W, cab[u].y * H, s * 0.65)) sobre = true; cv.style.cursor = sobre ? 'grab' : (dentro(e, g.dial.x, g.dial.y, g.dial.r * 1.5) ? 'pointer' : ''); return; }
   cab.mov += Math.hypot(e.clientX - cab.ux, e.clientY - cab.uy); cab.ux = e.clientX; cab.uy = e.clientY;
   if (typeof cab.coge === 'string') { cab[cab.coge].x = e.clientX / W; cab[cab.coge].y = e.clientY / H; } else { cab.coge.x = e.clientX; cab.coge.y = e.clientY + s * 0.35; }
 });
@@ -3001,7 +3122,8 @@ cv.addEventListener('pointerup', dejarCabina); cv.addEventListener('pointercance
 function actualizar(dt) {
   fundir(dt);
   if (escena === 'sueno') actualizarSueno(dt); else { ahora += dt; if (escena === 'cabina') actualizarCabina(dt); }
-  btnCerrar.hidden = true;       btnOtra.hidden = !(escena === 'fin' && !fundidoDir); btnSigue.hidden = !(escena === 'balance' && balanceListo && !fundidoDir);
+  btnCerrar.hidden = true;       const finAMedias = false;
+  btnOtra.hidden = !(escena === 'fin' && !finAMedias && !fundidoDir); btnSigue.hidden = !((finAMedias || (escena === 'balance' && balanceListo)) && !fundidoDir);
 }
 function dibujar() {
   if (escena === 'sueno') dibujarSueno(); else if (escena === 'cabina') dibujarCabina(); else if (escena === 'balance') dibujarBalance(); else dibujarFin();
@@ -3053,6 +3175,170 @@ function zonasDelTaller() {
   for (const util of ['panuelo', 'regadera']) caja(util === 'panuelo' ? 'cepillo' : 'regadera', CASA_UTIL[util][0] * W - s * 0.9, CASA_UTIL[util][1] * H - s * 0.6, s * 1.8, s * 1.2, true);
   for (const lado of [0, 1]) { const q = brazo(lado); tramoDe('brazo', q.A, q.B, s * 0.75); tramoDe('brazo', q.B, q.C, s * 0.7); caja('garra', q.C[0] - s * 0.75, q.C[1] - s * 0.75, s * 1.5, s * 1.3, true); }
   return zonas;
+}
+
+const GUIA = {
+  TEXTO: {
+    meta: 'que llegue a casa.',
+    tirar: 'tira de la palanca', poner: 'lleva uno a una luz del suelo', espera: 'él decide.',
+    otra: 'puedes tirar otra vez', cerrar: 'ya puedes estabilizar',
+    encaja: 'lo quiere.', absurdo: 'se conforma.', no: 'no lo quiere.',
+    radiacion: 'lo que fue suyo de verdad, irradia.',
+    limpiar: 'frota las manchas con el cepillo',
+    llegada: 'llegó a casa', seco: ['mojado', 'seco'], caliente: ['con frío', 'caliente'], aGusto: ['conformándose', 'a gusto'],
+  },
+  SITIOS: ['estación', 'almacén', 'casa'],
+  JUICIOS_CON_ROTULO: 6,
+  SEGUNDOS_DE_JUICIO: 2.2,
+  AVISOS_DE_RADIACION: 2, SEGUNDOS_DE_RADIACION: 7,
+  TINTA: '#ffd9a0', FONDO: 'rgba(10,22,27,.92)',
+};
+const guia = { hecho:{}, juicios:0, dice:null, radiaciones:0, radiacionHasta:0 };
+function guiaAnotaJuicio(clase) {
+  guia.hecho.juicio = true;
+  if (guia.juicios >= GUIA.JUICIOS_CON_ROTULO) return;
+  guia.juicios++; guia.dice = { texto:GUIA.TEXTO[clase], hasta:ahora + GUIA.SEGUNDOS_DE_JUICIO };
+}
+function guiaAnotaRadiacion() { if (guia.radiaciones++ < GUIA.AVISOS_DE_RADIACION) guia.radiacionHasta = ahora + GUIA.SEGUNDOS_DE_RADIACION; }
+
+function pasoDeLaGuia() {
+  if (guia.hecho.estabilizar || fundidoDir || hayAlarmaDeRadiacion() || tarjetaAbierta()) return null;
+  if (puedeCerrar) return 'cerrar';
+  if (tirones === 0) return 'tirar';
+  if (!guia.hecho.poner) return idsEnMano().length ? 'poner' : 'tirar';
+  if (!guia.hecho.juicio) return 'espera';
+  const quedanHuecos = NEEDS.some(n => !asignado[n]), ocupado = NEEDS.some(n => pendiente[n]) || !!el.estado || el.cogido || !!arrastre;
+  return tirones === 1 && quedanHuecos && !ocupado ? 'otra' : null;
+}
+
+function rotuloDeGuia(txt, x, y, debajo, aLaDerecha) {
+  const px = Math.round(Math.max(19, Math.min(24, W * 0.02))), bota = Math.sin(ahora * 5) * 3;
+  ctx.font = px + 'px VT323, monospace';
+  const ancho = ctx.measureText(txt).width + 22, alto = px + 10, aire = 16;
+  const xPlaca = Math.max(8, Math.min(W - ancho - 8, aLaDerecha ? x - 26 : x - ancho / 2)), yPlaca = debajo ? y + aire + bota : y - aire - alto + bota;
+  const base = debajo ? yPlaca : yPlaca + alto, punta = debajo ? y + 4 + bota : y - 4 + bota;
+  poligono(ctx, [[x - 8, base], [x + 8, base], [x, punta]], GUIA.TINTA, null);
+  placa(xPlaca, yPlaca, ancho, alto, 7, GUIA.FONDO, GUIA.TINTA, 1.4);
+  texto(txt, xPlaca + ancho / 2, yPlaca + alto / 2 + 1, px, GUIA.TINTA, 1);
+}
+
+function caminoDeGuia(desde, hasta) {
+  const medio = [(desde[0] + hasta[0]) / 2, Math.min(desde[1], hasta[1]) - 70];
+  ctx.beginPath(); ctx.setLineDash([5, 8]); ctx.lineDashOffset = -ahora * 30; ctx.moveTo(desde[0], desde[1]); ctx.quadraticCurveTo(medio[0], medio[1], hasta[0], hasta[1]);
+  trazo(GUIA.TINTA, 2, 0.6); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  const k = (ahora * 0.6) % 1, a = 1 - k, x = a * a * desde[0] + 2 * a * k * medio[0] + k * k * hasta[0], y = a * a * desde[1] + 2 * a * k * medio[1] + k * k * hasta[1];
+  halo(ctx, x, y, 14, 14, 'rgba(255,217,160,.5)'); ovalo(ctx, x, y, 4, 4, GUIA.TINTA);
+}
+
+function parejaParaLaGuia() {
+  const sitios = maquinaGeo().manos, vacios = NEEDS.filter(n => !puesto[n]);
+  let reserva = null;
+  for (let i = 0; i < sitiosMano.length; i++) { const o = sitiosMano[i]; if (!o || o.sale < 1 || !sitios[i]) continue;
+    for (const hueco of vacios) {
+      if (juicioMaquina(o.id, hueco).clase !== 'no' && juicioSuyo(o.id, hueco).clase !== 'no') return { sitio:sitios[i], hueco };
+      reserva = reserva || { sitio:sitios[i], hueco };
+    } }
+  return reserva;
+}
+function dibujarGuiaDelSueno() {
+  if (!HAY.guia) return;
+  if (guia.dice && ahora < guia.dice.hasta) rotuloDeGuia(guia.dice.texto, PX(el.x), PY(el.z, el.h) - U * 2.05);
+  if (ahora < guia.radiacionHasta) { const m = monitorGeo(); rotuloDeGuia(GUIA.TEXTO.radiacion, m.x + m.w * 0.5, m.y + m.h, true); }
+  const paso = pasoDeLaGuia(); if (!paso) return;
+  const g = maquinaGeo();
+  if (paso === 'tirar' || paso === 'otra') {
+    const L = g.lev, x = L.x + PALANCA.BRAZO, baja = (ahora * 0.7) % 1;
+    if (!palanca.coge) { ctx.beginPath(); ctx.arc(x, L.top + (L.bot - L.top) * baja, PALANCA.POMO, 0, 7); trazo(GUIA.TINTA, 2, 0.8 * (1 - baja)); }
+    rotuloDeGuia(GUIA.TEXTO[paso], x, L.top - PALANCA.POMO - 2);
+  } else if (paso === 'poner') {
+    const pareja = parejaParaLaGuia(); if (!pareja) return;
+    const hasta = [PX(HUECO[pareja.hueco].x), PY(HUECO[pareja.hueco].z)];
+    if (!arrastre) caminoDeGuia([pareja.sitio.x, pareja.sitio.y - pareja.sitio.q * 0.6], hasta);
+    if (!(HAY.pista && huecoConPista() === pareja.hueco)) rotuloDeGuia(GUIA.TEXTO.poner, hasta[0], hasta[1] - U * 0.3);
+  } else if (paso === 'espera') rotuloDeGuia(GUIA.TEXTO.espera, PX(el.x), PY(el.z, el.h) - U * 2.05);
+  else if (paso === 'cerrar') rotuloDeGuia(GUIA.TEXTO.cerrar, g.boton.x, g.boton.y - g.boton.r - 4, false, true);
+}
+
+function dibujarGuiaDeLaCabina() {
+  if (!HAY.guia || guia.hecho.limpiar || !cab.grasa.length || cab.coge === 'panuelo' || album.abierto || fundidoDir) return;
+  const s = geo().s, cepillo = [cab.panuelo.x * W, cab.panuelo.y * H - s * 0.35];
+  caminoDeGuia(cepillo, puntoGrasa(cab.grasa[0]));
+  rotuloDeGuia(GUIA.TEXTO.limpiar, cepillo[0], cepillo[1] - s * 0.1);
+}
+
+function fraseDeLlegada() {
+  const llegada = llegadaDeEl(); if (!llegada) return '';
+  return GUIA.TEXTO.llegada + ': ' + SELLOS.map(sello => GUIA.TEXTO[sello][llegada[sello] ? 1 : 0]).join(', ') + '.';
+}
+
+function dibujarCamino() {
+  if (!HAY.guia) return;
+  const n = FRAG.length, estrecha = tiraEstrecha(), paso = estrecha ? W * 0.13 : Math.min(130, W * 0.17), y = 30;
+  const grande = !estrecha && frag === 0 && tirones === 0, pxMeta = grande ? Math.round(Math.max(28, Math.min(40, W * 0.034))) : estrecha ? 20 : 18, yMeta = y + (grande ? 46 + pxMeta * 0.4 : 38);
+  ctx.font = pxMeta + 'px VT323, monospace';
+  const ancho = Math.max(paso * (n - 1) + (estrecha ? 44 : 110), ctx.measureText(GUIA.TEXTO.meta).width + (estrecha ? 20 : 36));
+  const centro = estrecha ? 8 + ancho / 2 : W / 2, x0 = centro - paso * (n - 1) / 2;
+  placa(centro - ancho / 2, 8, ancho, yMeta + pxMeta * 0.62 - 8, 10, 'rgba(10,22,27,.72)', 'rgba(158,191,187,.3)', 1);
+  linea(ctx, [[x0, y], [x0 + paso * (n - 1), y]], 'rgba(244,227,191,.4)', 1.5);
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * paso, aqui = i === frag, pasado = i < frag;
+    if (aqui) halo(ctx, x, y, 17, 17, 'rgba(255,179,71,' + (0.32 + 0.2 * Math.sin(ahora * 3)).toFixed(2) + ')');
+    ovalo(ctx, x, y, 6.5, 6.5, '#0b1418');
+    if (aqui || pasado) ovalo(ctx, x, y, aqui ? 4.5 : 3.5, aqui ? 4.5 : 3.5, aqui ? '#ffb347' : '#a7b3a8');
+    ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 7); trazo(aqui ? '#ffb347' : '#8a9a97', 1.4, 1);
+    if (!estrecha || aqui) texto(GUIA.SITIOS[i], x, y + 18, 18, aqui ? '#f4e3bf' : '#8a9a97', 1);
+  }
+  texto(GUIA.TEXTO.meta, centro, yMeta, pxMeta, GUIA.TINTA, grande ? 1 : 0.75);
+}
+
+function aplicarInterruptores() {
+  for (const id of ['btnDebajo', 'btnGlobo', 'btnConsola', 'btnMaquina']) document.getElementById(id).hidden = !HAY.diseno;
+  if (!HAY.diseno) debajo.hidden = true;
+  if (!HAY.telaranas) { quitarTelaranas(); distorsion = 0; }
+  if (!HAY.clima) clima = null;
+  if (!HAY.album) album.abierto = false;
+  while (sitiosMano.length < sitiosDeLaMano()) sitiosMano.push(null);
+  ciudad.clave = ''; medir();
+}
+
+aplicarInterruptores();
+
+const HISTORIA = {
+  TEXTO: {
+    tarjeta: ['operador en cabina. señal encontrada.',
+              'son sueños de un mundo que ya no existe. les faltan cosas.',
+              'la máquina admite lo que tiene sentido. él solo quiere lo que le suena.'],
+    empezar: 'toca para empezar',
+  },
+  SEGUNDOS_POR_LINEA: 1.3,
+  SEGUNDOS_POR_PARRAFO: 1.4,
+  LETRA_MINIMA: 13,
+};
+const tarjeta = { abierta:true, desde:0 };
+const fin = { pagina:0, desde:0 };
+function tarjetaAbierta() { return HAY.historia && tarjeta.abierta && escena === 'sueno'; }
+function lineasVistasDeLaTarjeta() { return Math.min(HISTORIA.TEXTO.tarjeta.length, Math.floor((ahora - tarjeta.desde) / HISTORIA.SEGUNDOS_POR_LINEA) + 1); }
+
+function tocarLaTarjeta() {
+  if (lineasVistasDeLaTarjeta() < HISTORIA.TEXTO.tarjeta.length) tarjeta.desde = ahora - HISTORIA.SEGUNDOS_POR_LINEA * HISTORIA.TEXTO.tarjeta.length;
+  else { tarjeta.abierta = false; pitido('sine', 330, 660, 0.25, 0.05); }
+}
+function dibujarTarjetaDelPrincipio() {
+  if (!tarjetaAbierta()) return;
+  const T = HISTORIA, lineas = T.TEXTO.tarjeta, px = Math.round(Math.max(19, Math.min(28, W * 0.022))), alto = px * 1.25;
+  const ancho = Math.min(W - 24, 920), x0 = (W - ancho) / 2, margen = px * 1.1;
+  const partidas = lineas.map(linea => partir(linea, ancho - margen * 2, px));
+  const altoTexto = partidas.reduce((suma, trozos) => suma + trozos.length * alto + px * 0.7, 0), altoPlaca = altoTexto + margen * 2 + px * 1.4;
+  const y0 = Math.max(12, (H - altoPlaca) / 2 - H * 0.06), vistas = lineasVistasDeLaTarjeta();
+  ctx.fillStyle = 'rgba(5,4,10,.66)'; ctx.fillRect(0, 0, W, H);
+  placa(x0, y0, ancho, altoPlaca, 10, 'rgba(10,22,27,.95)', '#d5bd85', 1.4);
+  let y = y0 + margen + alto * 0.5;
+  partidas.forEach((trozos, i) => {
+    const alfa = i < vistas ? Math.max(0.05, Math.min(1, (ahora - tarjeta.desde - i * T.SEGUNDOS_POR_LINEA) / 0.5)) : 0;
+    for (const trozo of trozos) { if (alfa > 0) texto(trozo, W / 2, y, px, i === 0 ? '#ffd9a0' : '#f4e3bf', alfa); y += alto; }
+    y += px * 0.7;
+  });
+  if (vistas >= lineas.length) texto(T.TEXTO.empezar, W / 2, y0 + altoPlaca - margen * 0.9, Math.round(px * 0.8), '#a7b3a8', 0.55 + 0.35 * Math.sin(ahora * 3));
 }
 
 let antes = performance.now();
